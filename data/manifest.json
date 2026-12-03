@@ -16,11 +16,6 @@
       "file": "./data/ara-eng.json"
     },
     {
-      "id": "bel-fra",
-      "label": "bel-fra",
-      "file": "./data/bel-fra.json"
-    },
-    {
       "id": "bre-fra",
       "label": "bre-fra",
       "file": "./data/bre-fra.json"
@@ -294,11 +289,6 @@
       "id": "lat-eng",
       "label": "lat-eng",
       "file": "./data/lat-eng.json"
-    },
-    {
-      "id": "lg1-lg2",
-      "label": "lg1-lg2",
-      "file": "./data/lg1-lg2.json"
     },
     {
       "id": "lit-eng",

@@ -71,6 +71,7 @@
       let loadingFile = '';
       let reversed = false;
       let translate = function (text) { return text; };
+      const packCache = {};
 
       const LANGUAGE_NAMES = {
         afr: 'Afrikaans', ara: 'Arabic', ast: 'Asturian', bel: 'Belarusian',
@@ -154,7 +155,16 @@
       }
 
       function loadUrl(file) {
-        if (!file || file === loadedFile || file === loadingFile) return;
+        if (!file) return;
+
+        if (packCache[file]) {
+          reversed = false;
+          loadedFile = file;
+          applyPack(packCache[file]);
+          return;
+        }
+
+        if (file === loadedFile || file === loadingFile) return;
         loadingFile = file;
         statusEl.textContent = 'Loading pack...';
 
@@ -164,6 +174,7 @@
             return res.json();
           })
           .then(function (pack) {
+            packCache[file] = pack;
             reversed = false;
             loadedFile = file;
             applyPack(pack);
@@ -193,10 +204,32 @@
         loadUrl(selectedFile);
       });
 
+      function reverseIdOf(pack) {
+        const code = String((pack && pack.name) || '').replace(' (Reversed)', '');
+        const parts = code.split('-');
+        return parts.length === 2 && parts[0] && parts[1] ? parts[1] + '-' + parts[0] : '';
+      }
+
       swapBtn.addEventListener('click', function () {
         if (!activePack) return;
-        reversed = !reversed;
         if (outputEl.value.trim()) inputEl.value = outputEl.value;
+
+        // Prefer the pack built for the other direction: it has full coverage,
+        // where inverting this one can only reuse the entries already here.
+        const reverseId = reversed ? '' : reverseIdOf(activePack);
+        const reversePack = reverseId
+          ? allPacks.find(function (p) { return p.id === reverseId; })
+          : null;
+
+        if (reversePack) {
+          reversed = false;
+          selectedFile = reversePack.file;
+          renderOptions(filterEl.value);
+          loadUrl(reversePack.file);
+          return;
+        }
+
+        reversed = !reversed;
         applyPack(activePack);
       });
 
