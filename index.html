@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Loqui</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 820px; margin: 2rem auto; padding: 0 1rem; color: #111; }
+    .bar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 1rem; }
+    input[type="search"], select, button, label {
+      padding: 0.45rem 0.75rem; border: 1px solid #ccc; border-radius: 6px;
+      background: #fff; font-size: 0.9rem;
+    }
+    button, label { cursor: pointer; }
+    #status { font-size: 0.85rem; color: #555; margin-left: auto; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    @media (max-width: 600px) { .grid { grid-template-columns: 1fr; } }
+    textarea {
+      width: 100%; height: 220px; padding: 0.75rem; font-size: 1rem;
+      font-family: inherit; box-sizing: border-box; border: 1px solid #ccc; border-radius: 6px;
+    }
+    #output { background: #f7f7f9; }
+  </style>
+</head>
+<body>
+  <h2>Loqui</h2>
+
+  <div class="bar">
+    <input type="search" id="filter" placeholder="Filter languages..." />
+    <select id="select"></select>
+    <button id="swap">⇄ Swap</button>
+    <label>Load .json<input type="file" id="picker" accept=".json" style="display:none" /></label>
+    <span id="status">Loading...</span>
+  </div>
+
+  <div class="grid">
+    <textarea id="input" placeholder="Enter text...">Hello! How are you today? My friend has two new books.</textarea>
+    <textarea id="output" readonly placeholder="Translation..."></textarea>
+  </div>
+
+  <script type="module">
+    import { createTranslator, invertPack } from './engine.js';
+
+    const filterEl = document.getElementById('filter');
+    const selectEl = document.getElementById('select');
+    const swapBtn = document.getElementById('swap');
+    const pickerEl = document.getElementById('picker');
+    const statusEl = document.getElementById('status');
+    const inputEl = document.getElementById('input');
+    const outputEl = document.getElementById('output');
+
+    let allPacks = [];
+    let activePack = null;
+    let reversed = false;
+    let translate = (t) => t;
+
+    function renderOptions(query = '') {
+      const q = query.trim().toLowerCase();
+      const currentVal = selectEl.value;
+      selectEl.innerHTML = '';
+
+      const filtered = allPacks.filter(
+        (p) => p.label.toLowerCase().includes(q) || p.id.toLowerCase().includes(q)
+      );
+
+      for (const item of filtered) {
+        const opt = document.createElement('option');
+        opt.value = item.file;
+        opt.textContent = item.label;
+        if (item.file === currentVal || (!currentVal && item.id === 'eng-fra')) {
+          opt.selected = true;
+        }
+        selectEl.appendChild(opt);
+      }
+    }
+
+    function applyPack(pack) {
+      activePack = pack;
+      const target = reversed ? invertPack(pack) : pack;
+      translate = createTranslator(target);
+      statusEl.textContent = `${target.name || 'Pack'} (${Object.keys(target.lexicon || {}).length} entries)`;
+      outputEl.value = translate(inputEl.value);
+    }
+
+    async function loadUrl(url) {
+      if (!url) return;
+      statusEl.textContent = 'Loading pack...';
+      const res = await fetch(url);
+      reversed = false;
+      applyPack(await res.json());
+    }
+
+    filterEl.addEventListener('input', () => {
+      renderOptions(filterEl.value);
+      if (selectEl.value) loadUrl(selectEl.value);
+    });
+
+    selectEl.addEventListener('change', () => loadUrl(selectEl.value));
+
+    swapBtn.addEventListener('click', () => {
+      if (!activePack) return;
+      reversed = !reversed;
+      if (outputEl.value.trim()) inputEl.value = outputEl.value;
+      applyPack(activePack);
+    });
+
+    pickerEl.addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      reversed = false;
+      applyPack(JSON.parse(await file.text()));
+    });
+
+    inputEl.addEventListener('input', () => {
+      outputEl.value = translate(inputEl.value);
+    });
+
+    try {
+      const manifest = await fetch('./data/manifest.json').then((r) => r.json());
+      allPacks = (manifest.packs || []).filter(
+        (p) => !p.id.includes('template') && !p.id.startsWith('lg1-')
+      );
+      renderOptions();
+      if (selectEl.value) await loadUrl(selectEl.value);
+    } catch {
+      statusEl.textContent = 'Offline mode: click "Load .json" to select a dictionary';
+    }
+  </script>
+</body>
+</html>
