@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Loqui — tests</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; color: #111; }
+    h1 { font-size: 1.35rem; margin-bottom: 0.25rem; }
+    .note { color: #555; font-size: 0.85rem; margin-bottom: 1rem; }
+    #summary { font-weight: 600; margin: 1rem 0; }
+    #summary.pass { color: #0a7d33; }
+    #summary.fail { color: #b00020; }
+    ol { padding-left: 1.3rem; }
+    li { margin: 0.3rem 0; font-size: 0.92rem; }
+    li.pass::marker { color: #0a7d33; }
+    li.fail { color: #b00020; }
+    li .detail { display: block; font-family: ui-monospace, monospace; font-size: 0.8rem; color: #b00020; }
+    button { padding: 0.45rem 0.75rem; border: 1px solid #ccc; border-radius: 6px; background: #fff; font-size: 0.9rem; cursor: pointer; }
+    #deep { margin-top: 1.5rem; font-size: 0.9rem; color: #333; }
+    .frames { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  </style>
+</head>
+<body>
+  <h1>Loqui tests</h1>
+  <p class="note">
+    Vanilla JavaScript, no dependencies, no build step. Load this page over http(s) —
+    e.g. <code>python3 -m http.server</code> or the published site — because the tests
+    drive <code>index.html</code> inside an iframe, which browsers restrict on
+    <code>file://</code>.
+  </p>
+
+  <p id="summary">Running…</p>
+  <ol id="results"></ol>
+
+  <div id="deep">
+    <button id="deep-run">Check all packs in the manifest</button>
+    <span id="deep-status"></span>
+  </div>
+
+  <div class="frames" id="frames"></div>
+
+  <script src="engine.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      const resultsEl = document.getElementById('results');
+      const summaryEl = document.getElementById('summary');
+      const framesEl = document.getElementById('frames');
+      const deepButton = document.getElementById('deep-run');
+      const deepStatus = document.getElementById('deep-status');
+
+      let passed = 0;
+      let failed = 0;
+
+      const PLACEHOLDERS = /[\uE000-\uF8FF]/u;
+
+      function assert(condition, message) {
+        if (!condition) throw new Error(message || 'assertion failed');
+      }
+
+      function equal(actual, expected, message) {
+        if (actual !== expected) {
+          throw new Error((message ? message + ': ' : '') +
+            'expected ' + JSON.stringify(expected) + ', got ' + JSON.stringify(actual));
+        }
+      }
+
+      function match(actual, pattern, message) {
+        if (!pattern.test(actual)) {
+          throw new Error((message ? message + ': ' : '') +
+            JSON.stringify(actual) + ' does not match ' + pattern);
+        }
+      }
+
+      function noPlaceholders(text, message) {
+        if (PLACEHOLDERS.test(text)) {
+          throw new Error((message || 'placeholder character leaked') + ': ' + JSON.stringify(text));
+        }
+      }
+
+      function render(name, ok, detail) {
+        const item = document.createElement('li');
+        item.className = ok ? 'pass' : 'fail';
+        item.textContent = (ok ? 'PASS ' : 'FAIL ') + name;
+        if (detail) {
+          const span = document.createElement('span');
+          span.className = 'detail';
+          span.textContent = detail;
+          item.appendChild(span);
+        }
+        resultsEl.appendChild(item);
+      }
+
+      async function test(name, fn) {
+        try {
+          await fn();
+          passed++;
+          render(name, true);
+        } catch (error) {
+          failed++;
+          render(name, false, error && error.message ? error.message : String(error));
+        }
+      }
+
+      function summarise() {
+        summaryEl.textContent = passed + ' passed, ' + failed + ' failed';
+        summaryEl.className = failed ? 'fail' : 'pass';
+      }
+
+      function waitFor(read, pattern, timeout) {
+        const started = Date.now();
+        return new Promise((resolve, reject) => {
+          const poll = () => {
+            const value = read();
+            if (pattern.test(value)) { resolve(value); return; }
+            if (Date.now() - started > (timeout || 12000)) {
+              reject(new Error('timed out waiting for ' + pattern + ', last value ' + JSON.stringify(value)));
+              return;
+            }
+            setTimeout(poll, 50);
+          };
+          poll();
+        });
+      }
+
+      // Opens index.html in a hidden iframe and waits until it has loaded a pack.
+      async function openPage() {
+        const frame = document.createElement('iframe');
+        frame.src = 'index.html';
+        frame.title = 'loqui under test';
+        const loaded = new Promise((resolve, reject) => {
+          frame.addEventListener('load', resolve, { once: true });
+          frame.addEventListener('error', () => reject(new Error('iframe failed to load')), { once: true });
+        });
+        framesEl.appendChild(frame);
+        await loaded;
+
+        const doc = frame.contentDocument;
+        const page = {
+          frame,
+          win: frame.contentWindow,
+          doc,
+          status: doc.getElementById('status'),
+          select: doc.getElementById('select'),
+          swap: doc.getElementById('swap'),
+          picker: doc.getElementById('picker'),
+          output: doc.getElementById('output')
+        };
+        await waitFor(() => page.status.textContent, /entries/, 15000);
+        return page;
+      }
+
+      function closePage(page) {
+        page.frame.remove();
+      }
+
+      function choose(page, file) {
+        page.select.value = file;
+        page.select.dispatchEvent(new page.win.Event('change'));
+      }
+
+      async function run() {
+        const { createTranslator } = window.Loqui;
+
+        await test('phrase tokens are restored next to spaces', () => {
+          const translate = createTranslator({ lexicon: { 'à toi': 'thee', 'are': 'square decametre' } });
+          equal(translate('à toi'), 'thee', 'token at the start of the text');
+          equal(translate('are à toi'), 'square decametre thee', 'token after a space');
+          noPlaceholders(translate('are à toi'));
+        });
+
+        await test('phrase tokens are restored next to punctuation', () => {
+          const translate = createTranslator({ lexicon: { 'à toi': 'thee', 'hi': 'salut' } });
+          equal(translate('hi, à toi!'), 'salut, thee!');
+          noPlaceholders(translate('hi, à toi!'));
+        });
+
+        await test('a real reverse pack translates without placeholder characters', async () => {
+          const pack = await fetch('./data/fra-eng.json', { cache: 'no-store' }).then((r) => r.json());
+          const translate = createTranslator(pack);
+          const output = translate("Allô! Comment are à toi aujourd'hui?");
+          match(output, /thee/, 'the phrase à toi should come from the lexicon');
+          noPlaceholders(output);
+        });
+
+        await test('swap loads the reverse pack from the manifest', async () => {
+          const page = await openPage();
+          try {
+            equal(page.status.textContent, 'English → French · 8782 entries', 'starting pack');
+            page.swap.click();
+            const status = await waitFor(() => page.status.textContent, /^French → English/);
+            equal(status, 'French → English · 8249 entries');
+            assert(!/reversed/.test(status), 'the real reverse pack is not an inversion');
+            equal(page.select.value, './data/fra-eng.json', 'select follows the swap');
+          } finally {
+            closePage(page);
+          }
+        });
+
+        await test('swap back returns to the forward pack', async () => {
+          const page = await openPage();
+          try {
+            page.swap.click();
+            await waitFor(() => page.status.textContent, /^French → English/);
+            page.swap.click();
+            const status = await waitFor(() => page.status.textContent, /^English → French/);
+            equal(status, 'English → French · 8782 entries');
+            equal(page.select.value, './data/eng-fra.json');
+          } finally {
+            closePage(page);
+          }
+        });
+
+        await test('swap falls back to inverting when the pair has no reverse pack', async () => {
+          const page = await openPage();
+          try {
+            choose(page, './data/afr-deu.json');
+            await waitFor(() => page.status.textContent, /^German → Afrikaans/);
+            page.swap.click();
+            const status = await waitFor(() => page.status.textContent, /reversed/);
+            match(status, /^German → Afrikaans \(reversed\) · \d+ entries$/, 'inverted pack');
+          } finally {
+            closePage(page);
+          }
+        });
+
+        await test('a picked file with no entries is rejected', async () => {
+          const page = await openPage();
+          try {
+            const before = page.output.value;
+            assert(before !== '', 'a translation should already be showing');
+
+            const transfer = new page.win.DataTransfer();
+            transfer.items.add(new page.win.File(
+              [JSON.stringify({ name: 'empty', lexicon: {} })],
+              'empty.json',
+              { type: 'application/json' }
+            ));
+            page.picker.files = transfer.files;
+            page.picker.dispatchEvent(new page.win.Event('change'));
+
+            await waitFor(() => page.status.textContent, /no entries/i);
+            equal(page.output.value, before, 'the previous translation should stand');
+          } finally {
+            closePage(page);
+          }
+        });
+
+        await test('the retired empty packs stay out of the manifest', async () => {
+          const manifest = await fetch('./data/manifest.json', { cache: 'no-store' }).then((r) => r.json());
+          const ids = manifest.packs.map((pack) => pack.id);
+          const retired = [
+            'eng-ell', 'eng-pol', 'eng-swh', 'eng-tur_P4', 'swh-eng', 'swh-pol',
+            'la1-la2.template', 'bel-fra', 'lg1-lg2'
+          ];
+          for (const id of retired) {
+            assert(ids.indexOf(id) === -1, id + ' is back in the manifest');
+          }
+          assert(ids.length > 0, 'manifest is empty');
+        });
+
+        summarise();
+      }
+
+      // The full corpus is about 44 MB, so this is a deliberate extra step
+      // rather than part of every run.
+      deepButton.addEventListener('click', async function () {
+        deepButton.disabled = true;
+        deepStatus.textContent = 'Checking…';
+
+        try {
+          const manifest = await fetch('./data/manifest.json', { cache: 'no-store' }).then((r) => r.json());
+          const empty = [];
+          let checked = 0;
+
+          for (const pack of manifest.packs) {
+            const response = await fetch(pack.file, { cache: 'no-store' });
+            if (!response.ok) { empty.push(pack.id + ' (HTTP ' + response.status + ')'); continue; }
+            const data = await response.json();
+            if (!data.lexicon || Object.keys(data.lexicon).length === 0) empty.push(pack.id);
+            checked++;
+            deepStatus.textContent = 'Checking… ' + checked + '/' + manifest.packs.length;
+          }
+
+          if (empty.length) {
+            deepStatus.textContent = 'Packs with no entries: ' + empty.join(', ');
+            deepStatus.style.color = '#b00020';
+          } else {
+            deepStatus.textContent = 'All ' + checked + ' packs carry entries.';
+            deepStatus.style.color = '#0a7d33';
+          }
+        } catch (error) {
+          deepStatus.textContent = 'Check failed: ' + (error && error.message ? error.message : error);
+          deepStatus.style.color = '#b00020';
+        } finally {
+          deepButton.disabled = false;
+        }
+      });
+
+      run().catch(function (error) {
+        failed++;
+        render('suite crashed', false, error && error.message ? error.message : String(error));
+        summarise();
+      });
+    })();
+  </script>
+</body>
+</html>
