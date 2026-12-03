@@ -218,7 +218,7 @@
           const page = await openPage();
           try {
             choose(page, './data/afr-deu.json');
-            await waitFor(() => page.status.textContent, /^German → Afrikaans/);
+            await waitFor(() => page.status.textContent, /^Afrikaans → German/);
             page.swap.click();
             const status = await waitFor(() => page.status.textContent, /reversed/);
             match(status, /^German → Afrikaans \(reversed\) · \d+ entries$/, 'inverted pack');
