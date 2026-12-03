@@ -111,11 +111,6 @@
       "file": "./data/eng-deu.json"
     },
     {
-      "id": "eng-ell",
-      "label": "eng-ell",
-      "file": "./data/eng-ell.json"
-    },
-    {
       "id": "eng-fra",
       "label": "eng-fra",
       "file": "./data/eng-fra.json"
@@ -156,11 +151,6 @@
       "file": "./data/eng-nld.json"
     },
     {
-      "id": "eng-pol",
-      "label": "eng-pol",
-      "file": "./data/eng-pol.json"
-    },
-    {
       "id": "eng-por",
       "label": "eng-por",
       "file": "./data/eng-por.json"
@@ -191,19 +181,9 @@
       "file": "./data/eng-swe.json"
     },
     {
-      "id": "eng-swh",
-      "label": "eng-swh",
-      "file": "./data/eng-swh.json"
-    },
-    {
       "id": "eng-tur",
       "label": "eng-tur",
       "file": "./data/eng-tur.json"
-    },
-    {
-      "id": "eng-tur_P4",
-      "label": "eng-tur_P4",
-      "file": "./data/eng-tur_P4.json"
     },
     {
       "id": "fra-bre",
@@ -304,11 +284,6 @@
       "id": "kur-tur",
       "label": "kur-tur",
       "file": "./data/kur-tur.json"
-    },
-    {
-      "id": "la1-la2.template",
-      "label": "la1-la2.template",
-      "file": "./data/la1-la2.template.json"
     },
     {
       "id": "lat-deu",
@@ -414,16 +389,6 @@
       "id": "swe-eng",
       "label": "swe-eng",
       "file": "./data/swe-eng.json"
-    },
-    {
-      "id": "swh-eng",
-      "label": "swh-eng",
-      "file": "./data/swh-eng.json"
-    },
-    {
-      "id": "swh-pol",
-      "label": "swh-pol",
-      "file": "./data/swh-pol.json"
     },
     {
       "id": "tur-deu",
