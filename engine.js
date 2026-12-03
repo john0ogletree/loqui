@@ -77,7 +77,9 @@
         );
       }
 
-      const parts = working.split(/(\uE000\d+\uE001|[^\p{L}\p{N}_'-]+)/u);
+      // The punctuation branch must not swallow a placeholder's delimiter, or a
+      // token sitting after a space is split apart and never restored.
+      const parts = working.split(/(\uE000\d+\uE001|[^\p{L}\p{N}_'\uE000\uE001-]+)/u);
       let out = '';
 
       for (const part of parts) {
