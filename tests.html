@@ -130,7 +130,7 @@
       async function openPage() {
         const frame = document.createElement('iframe');
         frame.src = 'index.html';
-        frame.title = 'loqui under test';
+        frame.title = 'Loqui under test';
         const loaded = new Promise((resolve, reject) => {
           frame.addEventListener('load', resolve, { once: true });
           frame.addEventListener('error', () => reject(new Error('iframe failed to load')), { once: true });
