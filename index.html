@@ -38,93 +38,173 @@
     <textarea id="output" readonly placeholder="Translation..."></textarea>
   </div>
 
-  <script type="module">
-    import { createTranslator, invertPack } from './engine.js';
+  <script src="engine.js"></script>
+  <script>
+    (function () {
+      'use strict';
 
-    const filterEl = document.getElementById('filter');
-    const selectEl = document.getElementById('select');
-    const swapBtn = document.getElementById('swap');
-    const pickerEl = document.getElementById('picker');
-    const statusEl = document.getElementById('status');
-    const inputEl = document.getElementById('input');
-    const outputEl = document.getElementById('output');
+      const filterEl = document.getElementById('filter');
+      const selectEl = document.getElementById('select');
+      const swapBtn = document.getElementById('swap');
+      const pickerEl = document.getElementById('picker');
+      const statusEl = document.getElementById('status');
+      const inputEl = document.getElementById('input');
+      const outputEl = document.getElementById('output');
 
-    let allPacks = [];
-    let activePack = null;
-    let reversed = false;
-    let translate = (t) => t;
-
-    function renderOptions(query = '') {
-      const q = query.trim().toLowerCase();
-      const currentVal = selectEl.value;
-      selectEl.innerHTML = '';
-
-      const filtered = allPacks.filter(
-        (p) => p.label.toLowerCase().includes(q) || p.id.toLowerCase().includes(q)
-      );
-
-      for (const item of filtered) {
-        const opt = document.createElement('option');
-        opt.value = item.file;
-        opt.textContent = item.label;
-        if (item.file === currentVal || (!currentVal && item.id === 'eng-fra')) {
-          opt.selected = true;
-        }
-        selectEl.appendChild(opt);
+      const engine = window.Loqui;
+      if (!engine || typeof engine.createTranslator !== 'function') {
+        statusEl.textContent = 'engine.js did not load next to this page';
+        filterEl.disabled = true;
+        selectEl.disabled = true;
+        swapBtn.disabled = true;
+        return;
       }
-    }
 
-    function applyPack(pack) {
-      activePack = pack;
-      const target = reversed ? invertPack(pack) : pack;
-      translate = createTranslator(target);
-      statusEl.textContent = `${target.name || 'Pack'} (${Object.keys(target.lexicon || {}).length} entries)`;
-      outputEl.value = translate(inputEl.value);
-    }
+      const createTranslator = engine.createTranslator;
+      const invertPack = engine.invertPack;
 
-    async function loadUrl(url) {
-      if (!url) return;
-      statusEl.textContent = 'Loading pack...';
-      const res = await fetch(url);
-      reversed = false;
-      applyPack(await res.json());
-    }
+      let allPacks = [];
+      let activePack = null;
+      let selectedFile = '';
+      let loadedFile = '';
+      let loadingFile = '';
+      let reversed = false;
+      let translate = function (text) { return text; };
 
-    filterEl.addEventListener('input', () => {
-      renderOptions(filterEl.value);
-      if (selectEl.value) loadUrl(selectEl.value);
-    });
+      function fileForId(id) {
+        const pack = allPacks.find(function (p) { return p.id === id; });
+        return pack ? pack.file : '';
+      }
 
-    selectEl.addEventListener('change', () => loadUrl(selectEl.value));
+      // Rebuilds the option list only. Loading belongs to the change event, so
+      // typing in the filter never refetches a pack.
+      function renderOptions(query) {
+        const q = (query || '').trim().toLowerCase();
+        selectEl.innerHTML = '';
 
-    swapBtn.addEventListener('click', () => {
-      if (!activePack) return;
-      reversed = !reversed;
-      if (outputEl.value.trim()) inputEl.value = outputEl.value;
-      applyPack(activePack);
-    });
+        const filtered = allPacks.filter(function (p) {
+          return p.label.toLowerCase().includes(q) || p.id.toLowerCase().includes(q);
+        });
 
-    pickerEl.addEventListener('change', async (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      reversed = false;
-      applyPack(JSON.parse(await file.text()));
-    });
+        filtered.forEach(function (item) {
+          const opt = document.createElement('option');
+          opt.value = item.file;
+          opt.textContent = item.label;
+          selectEl.appendChild(opt);
+        });
 
-    inputEl.addEventListener('input', () => {
-      outputEl.value = translate(inputEl.value);
-    });
+        const stillListed = filtered.some(function (p) { return p.file === selectedFile; });
+        if (stillListed) {
+          selectEl.value = selectedFile;
+        } else {
+          selectEl.selectedIndex = -1;
+        }
+      }
 
-    try {
-      const manifest = await fetch('./data/manifest.json').then((r) => r.json());
-      allPacks = (manifest.packs || []).filter(
-        (p) => !p.id.includes('template') && !p.id.startsWith('lg1-')
-      );
-      renderOptions();
-      if (selectEl.value) await loadUrl(selectEl.value);
-    } catch {
-      statusEl.textContent = 'Offline mode: click "Load .json" to select a dictionary';
-    }
+      function applyPack(pack) {
+        activePack = pack;
+        const target = reversed ? invertPack(pack) : pack;
+        translate = createTranslator(target);
+        statusEl.textContent = (target.name || 'Pack') +
+          ' (' + Object.keys(target.lexicon || {}).length + ' entries)';
+        outputEl.value = translate(inputEl.value);
+      }
+
+      function loadUrl(file) {
+        if (!file || file === loadedFile || file === loadingFile) return;
+        loadingFile = file;
+        statusEl.textContent = 'Loading pack...';
+
+        fetch(file)
+          .then(function (res) {
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            return res.json();
+          })
+          .then(function (pack) {
+            reversed = false;
+            loadedFile = file;
+            applyPack(pack);
+          })
+          .catch(function () {
+            loadedFile = '';
+            statusEl.textContent = 'Could not load ' + file + ' — use "Load .json" instead';
+          })
+          .then(function () {
+            loadingFile = '';
+          });
+      }
+
+      function useOfflineMode(message) {
+        filterEl.disabled = true;
+        selectEl.disabled = true;
+        statusEl.textContent = message;
+      }
+
+      filterEl.addEventListener('input', function () {
+        renderOptions(filterEl.value);
+      });
+
+      selectEl.addEventListener('change', function () {
+        if (!selectEl.value) return;
+        selectedFile = selectEl.value;
+        loadUrl(selectedFile);
+      });
+
+      swapBtn.addEventListener('click', function () {
+        if (!activePack) return;
+        reversed = !reversed;
+        if (outputEl.value.trim()) inputEl.value = outputEl.value;
+        applyPack(activePack);
+      });
+
+      pickerEl.addEventListener('change', function (event) {
+        const file = event.target.files && event.target.files[0];
+        if (!file) return;
+
+        file.text()
+          .then(function (text) {
+            const pack = JSON.parse(text);
+            reversed = false;
+            selectedFile = '';
+            loadedFile = '';
+            applyPack(pack);
+          })
+          .catch(function () {
+            statusEl.textContent = 'That file is not a dictionary pack';
+          });
+      });
+
+      inputEl.addEventListener('input', function () {
+        outputEl.value = translate(inputEl.value);
+      });
+
+      fetch('./data/manifest.json')
+        .then(function (res) {
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          return res.json();
+        })
+        .then(function (manifest) {
+          allPacks = (manifest.packs || []).filter(function (p) {
+            return !p.id.includes('template') && !p.id.startsWith('lg1-');
+          });
+
+          if (!allPacks.length) {
+            useOfflineMode('No packs listed — click "Load .json" to pick one');
+            return;
+          }
+
+          selectedFile = fileForId('eng-fra') || allPacks[0].file;
+          renderOptions();
+          loadUrl(selectedFile);
+        })
+        .catch(function () {
+          if (window.location.protocol === 'file:') {
+            useOfflineMode('Opened from disk — click "Load .json" to pick a pack from data/');
+          } else {
+            useOfflineMode('Could not read data/manifest.json — click "Load .json" to pick a pack');
+          }
+        });
+    })();
   </script>
 </body>
 </html>
