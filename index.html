@@ -138,6 +138,12 @@
         }
       }
 
+      // A pack with no entries loads "successfully" and translates nothing,
+      // which looks like a working option, so refuse it outright.
+      function hasEntries(pack) {
+        return !!(pack && pack.lexicon && Object.keys(pack.lexicon).length > 0);
+      }
+
       function applyPack(pack) {
         activePack = pack;
         const target = reversed ? invertPack(pack) : pack;
@@ -174,6 +180,11 @@
             return res.json();
           })
           .then(function (pack) {
+            if (!hasEntries(pack)) {
+              statusEl.textContent = 'That pack has no entries — choose another one';
+              return;
+            }
+
             packCache[file] = pack;
             reversed = false;
             loadedFile = file;
@@ -240,6 +251,11 @@
         file.text()
           .then(function (text) {
             const pack = JSON.parse(text);
+            if (!hasEntries(pack)) {
+              statusEl.textContent = 'That file has no entries — choose another pack';
+              return;
+            }
+
             reversed = false;
             selectedFile = '';
             loadedFile = '';
