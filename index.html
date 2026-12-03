@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Loqui</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <style>
     body { font-family: system-ui, sans-serif; max-width: 820px; margin: 2rem auto; padding: 0 1rem; color: #111; }
     .bar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 1rem; }
@@ -71,6 +72,35 @@
       let reversed = false;
       let translate = function (text) { return text; };
 
+      const LANGUAGE_NAMES = {
+        afr: 'Afrikaans', ara: 'Arabic', ast: 'Asturian', bel: 'Belarusian',
+        bre: 'Breton', bul: 'Bulgarian', cat: 'Catalan', ces: 'Czech',
+        ckb: 'Central Kurdish', cym: 'Welsh', dan: 'Danish', deu: 'German',
+        ell: 'Greek', eng: 'English', fra: 'French', gla: 'Scottish Gaelic',
+        gle: 'Irish', hin: 'Hindi', hrv: 'Croatian', isl: 'Icelandic',
+        ita: 'Italian', jpn: 'Japanese', kha: 'Khasi', kmr: 'Northern Kurdish',
+        kur: 'Kurdish', lat: 'Latin', lit: 'Lithuanian', mkd: 'Macedonian',
+        nld: 'Dutch', nno: 'Norwegian Nynorsk', nob: 'Norwegian Bokm\u00e5l',
+        oci: 'Occitan', pol: 'Polish', por: 'Portuguese', rom: 'Romani',
+        rus: 'Russian', san: 'Sanskrit', slk: 'Slovak', spa: 'Spanish',
+        srp: 'Serbian', swe: 'Swedish', swh: 'Swahili', tur: 'Turkish',
+        wol: 'Wolof'
+      };
+
+      function codeName(code) {
+        return LANGUAGE_NAMES[code] || code;
+      }
+
+      // "deu-eng" becomes "German \u2192 English"; anything that is not a pair of
+      // codes is shown exactly as it came in.
+      function directionLabel(id) {
+        const parts = String(id || '').split('-');
+        if (parts.length === 2 && parts[0] && parts[1]) {
+          return codeName(parts[0]) + ' \u2192 ' + codeName(parts[1]);
+        }
+        return String(id || 'Pack');
+      }
+
       function fileForId(id) {
         const pack = allPacks.find(function (p) { return p.id === id; });
         return pack ? pack.file : '';
@@ -82,14 +112,20 @@
         const q = (query || '').trim().toLowerCase();
         selectEl.innerHTML = '';
 
-        const filtered = allPacks.filter(function (p) {
-          return p.label.toLowerCase().includes(q) || p.id.toLowerCase().includes(q);
-        });
+        const filtered = allPacks
+          .map(function (p) {
+            return { id: p.id, file: p.file, name: directionLabel(p.id) };
+          })
+          .filter(function (p) {
+            return p.name.toLowerCase().includes(q) || p.id.toLowerCase().includes(q);
+          })
+          .sort(function (a, b) { return a.name.localeCompare(b.name); });
 
         filtered.forEach(function (item) {
           const opt = document.createElement('option');
           opt.value = item.file;
-          opt.textContent = item.label;
+          opt.textContent = item.name;
+          opt.title = item.id;
           selectEl.appendChild(opt);
         });
 
@@ -105,8 +141,15 @@
         activePack = pack;
         const target = reversed ? invertPack(pack) : pack;
         translate = createTranslator(target);
-        statusEl.textContent = (target.name || 'Pack') +
-          ' (' + Object.keys(target.lexicon || {}).length + ' entries)';
+
+        const code = String(pack.name || '').replace(' (Reversed)', '');
+        const shown = reversed
+          ? directionLabel(code.split('-').reverse().join('-'))
+          : directionLabel(code);
+        const entries = Object.keys(target.lexicon || {}).length;
+
+        statusEl.textContent = shown + (reversed ? ' (reversed)' : '') +
+          ' \u00b7 ' + entries + ' ' + (entries === 1 ? 'entry' : 'entries');
         outputEl.value = translate(inputEl.value);
       }
 
