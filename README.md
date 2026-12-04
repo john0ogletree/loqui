@@ -1,13 +1,14 @@
 # Loqui
 
-Source for **[loqui.jao.life](https://loqui.jao.life/)** — a small, dependency-free translation page. Pick a language pair, type into the left pane, and the right pane shows a word/phrase translation from a local dictionary pack. The engine handles case matching, multi-word phrases, swapping direction, and loading your own `.json` pack.
+Source for **[loqui.jao.life](https://loqui.jao.life/)** — a small, dependency-free translation page. Pick a language pair, type into the left pane, and the right pane shows a word/phrase translation from a local dictionary pack. The engine handles case matching, multi-word phrases, swapping direction, and loading your own `.json` pack. Includes a themed 404 page.
 
 | File | Purpose |
 | --- | --- |
 | `index.html` | App shell — UI markup, styles and the page wiring |
 | `engine.js` | Translation engine (no framework, no bundler) |
 | `data/*.json` | Dictionary packs, one per language pair (e.g. `eng-fra.json`) |
-| `tests.html` | Test harness |
+| `404.html` | Custom not-found page |
+| `tests.html` | Test harness (kept out of the published site) |
 | `favicon.svg`, `robots.txt`, `sitemap.xml` | Icon and crawler metadata |
 | `CNAME` | Custom domain: `loqui.jao.life` |
 
@@ -28,4 +29,5 @@ GitHub Pages, configured under **Settings → Pages**:
 - **Source:** Deploy from a branch — **legacy build**, branch `main`, folder `/` (repo root)
 - **Custom domain:** `loqui.jao.life` (also recorded in the `CNAME` file)
 - **HTTPS:** enforced
-- **Excluded from publishing:** `_config.yml` keeps this `README.md` out of the published site
+- **Custom 404:** `404.html` is served for unknown paths
+- **Excluded from publishing:** `_config.yml` keeps `README.md` and `tests.html` out of the published site
