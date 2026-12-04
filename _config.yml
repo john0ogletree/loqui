@@ -1,3 +1,4 @@
 exclude:
   - README.md
   - tests.html
+  - scripts

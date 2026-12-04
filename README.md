@@ -23,6 +23,20 @@ git commit -m "Add another language pair"
 git push origin main
 ```
 
+## Testing
+
+`tests.html` is the harness — engine assertions plus iframe-driven checks of `index.html`. It isn't published, but `.github/workflows/tests.yml` runs it on every push to `main` (and on pull requests) with headless Chromium against a local static server, including the full pack sweep.
+
+Run it locally the same way the workflow does:
+
+```sh
+npm install --no-save --no-package-lock playwright
+npx playwright install chromium
+node scripts/run-harness.mjs
+```
+
+Or serve the repo (`python3 -m http.server`) and open `tests.html` in a browser.
+
 ## Hosting
 
 GitHub Pages, configured under **Settings → Pages**:
