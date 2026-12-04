@@ -9,6 +9,7 @@ Source for **[loqui.jao.life](https://loqui.jao.life/)** — a small, dependency
 | `data/*.json` | Dictionary packs, one per language pair (e.g. `eng-fra.json`) |
 | `404.html` | Custom not-found page |
 | `tests.html` | Test harness (kept out of the published site) |
+| `social/preview.png` | Link-preview image (`og:image` / Twitter card, 1200×630) |
 | `favicon.svg`, `robots.txt`, `sitemap.xml` | Icon and crawler metadata |
 | `CNAME` | Custom domain: `loqui.jao.life` |
 
